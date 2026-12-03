@@ -31,6 +31,10 @@ function CharacterForm(CharacterData:CharacterProps){
     e.preventDefault();
     alert(character.Name+ " "+ character.Class);
   }
+  
+  function validateText(e){
+    
+  }
   return(
     <form onSubmit={handleSubmit}>
       <label htmlFor='Name'>Nazwa:</label><input type="text" id="Name" value={character.Name} onChange={(event) => handleChange(event)} /><br/>
