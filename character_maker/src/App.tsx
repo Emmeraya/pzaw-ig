@@ -95,7 +95,7 @@ const [errors, setErrors] = useState([
     }
    
     setErrors(validationErrors);
-  
+  }
 
   function SendFormData(event : React.SubmitEvent<HTMLFormElement>){
     event.preventDefault();
@@ -138,5 +138,5 @@ const [errors, setErrors] = useState([
     </>
   )
 }
-}
+
 export default App;

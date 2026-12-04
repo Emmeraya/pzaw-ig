@@ -152,7 +152,7 @@ function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
                 Zarejestrowani uczestnicy
               </div>
               <div className="display-6 fw-bold">
-                {initialGuests.length} <span className="fs-6 text-secondary">/ 10</span>
+                {users.length} <span className="fs-6 text-secondary">/ 10</span>
               </div>
             </div>
           </div>
@@ -163,7 +163,7 @@ function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
                 Wolne miejsca
               </div>
               <div className="display-6 fw-bold text-success">
-                {10-initialGuests.length}
+                {10-users.length}
               </div>
             </div>
           </div>
@@ -204,7 +204,7 @@ function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
                   <option value="Premium">Premium</option>
                   <option value="Speaker">Speaker</option>
                 </select><br/>
-                <button type="submit">Wyślij</button>
+                <button type="submit">Dodaj</button>
               </form>
             </section>):("")}
           </div>
