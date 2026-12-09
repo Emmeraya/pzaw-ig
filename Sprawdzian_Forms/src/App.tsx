@@ -1,133 +1,261 @@
 import 'bootstrap/dist/css/bootstrap.min.css'
 import './App.css'
-import {useState} from 'react';
+import { useState } from 'react'
 
-interface GuestProps{
-  key:number,
-  name:string,
-  email:string,
-  phone:string,
-  ticketType:string
+interface Guest {
+  id: number
+  name: string
+  email: string
+  phone: string
+  ticketType: string
 }
-const initialGuests = [
+
+interface GuestFormData {
+  name: string
+  email: string
+  phone: string
+  ticketType: string
+}
+
+type FormErrors = Partial<Record<keyof GuestFormData, string>>
+const MAX_GUESTS = 10
+const emptyForm: GuestFormData = {
+  name: '',
+  email: '',
+  phone: '',
+  ticketType: '',
+}
+
+const initialGuests: Guest[] = [
   {
     id: 1,
-    name: "Anna Kowalska",
-    email: "anna@example.com",
-    phoneNo: "+48501123456",
-    ticketType: "standard",
+    name: 'Anna Kowalska',
+    email: 'anna@example.com',
+    phone: '+48501123456',
+    ticketType: 'standard',
   },
   {
     id: 2,
-    name: "Jan Nowak",
-    email: "jan@example.com",
-    phoneNo: "+48602123456",
-    ticketType: "vip",
+    name: 'Jan Nowak',
+    email: 'jan@example.com',
+    phone: '+48602123456',
+    ticketType: 'vip',
   },
   {
     id: 3,
-    name: "Maria Wiśniewska",
-    email: "maria@example.com",
-    phoneNo: "+48603123456",
-    ticketType: "student",
+    name: 'Maria Wiśniewska',
+    email: 'maria@example.com',
+    phone: '+48603123456',
+    ticketType: 'student',
   },
-   
-];
-function GuestItem(props:GuestProps){
-  return(
+]
+
+function validateEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+}
+function validatePhone(phone: string): boolean {
+  const noSpaces = phone.replace(/\s/g, '')
+  return /^\d{9}$/.test(noSpaces) || /^\+\d{11}$/.test(noSpaces)
+}
+function normalizePhone(phone: string): string {
+  const noSpaces = phone.replace(/\s/g, '')
+  return noSpaces.startsWith('+') ? noSpaces : '+48' + noSpaces
+}
+function validateName(name: string): string {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return 'Imię i nazwisko nie może być puste.'
+  if (trimmed.length < 3) return 'Imię i nazwisko musi mieć minimum 3 znaki.'
+
+  const words = trimmed.split(/\s+/)
+  if (words.length < 2) return 'Podaj imię i nazwisko.'
+  const allCapitalized = words.every(word => /^\p{Lu}/u.test(word))
+  if (!allCapitalized) return 'Imię i nazwisko powinny zaczynać się wielką literą.'
+
+  return ''
+}
+function validateField(field: keyof GuestFormData, value: string): string {
+  switch (field) {
+    case 'name':
+      return validateName(value)
+    case 'email':
+      return validateEmail(value) ? '' : 'Podaj poprawny adres e-mail.'
+    case 'phone':
+      return validatePhone(value)
+        ? ''
+        : 'Numer musi mieć 9 cyfr (lub 12 znaków z numerem kierunkowym).'
+    case 'ticketType':
+      return value !== '' ? '' : 'Wybierz rodzaj biletu.'
+  }
+}
+
+function fieldClass(error: string | undefined): string {
+  if (error === undefined) return ''
+  return error === '' ? 'is-valid' : 'is-invalid'
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+}
+
+interface GuestItemProps {
+  name: string
+  email: string
+  phone: string
+  ticketType: string
+  onDelete: () => void
+}
+
+function GuestItem(props: GuestItemProps) {
+  return (
     <article className="list-group-item px-0 py-3">
+      <div className="d-flex align-items-center gap-3">
+        <div
+          className="rounded-circle bg-secondary text-white fw-bold d-flex align-items-center justify-content-center"
+          style={{ width: 48, height: 48 }}
+        >
+          {getInitials(props.name)}
+        </div>
 
-                  <div className="d-flex align-items-center gap-3">
+        <div className="flex-grow-1">
+          <div className="fw-semibold">{props.name}</div>
+          <div className="small text-secondary">{props.email}</div>
+          <div className="small text-secondary">{props.phone}</div>
+        </div>
 
-                    <div className="flex-grow-1">
-                      <div className="fw-semibold">
-                        {props.name}
-                      </div>
-                      <div className="small text-secondary">
-                        {props.email}
-                      </div>
-                      <div className="small text-secondary">
-                        {props.phone}
-                      </div>
-                    </div>
+        <div className="text-end">
+          <span className="badge bg-primary">{props.ticketType}</span>
+          <div className="mt-2">
+            <button
+              className="btn btn-sm btn-outline-danger"
+              type="button"
+              onClick={props.onDelete}>
+              Usuń
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}
 
-                    <div className="text-end">
-                      <span className="badge bg-primary">
-                        {props.ticketType}
-                      </span>
-                      <div className="mt-2">
-                        <button className="btn btn-sm btn-outline-danger" type="button">
-                          Usuń
-                        </button>
-                      </div>
-                    </div>
+interface GuestFormProps {
+  onAdd: (data: GuestFormData) => void
+}
 
-                  </div>
+function GuestForm({ onAdd }: GuestFormProps) {
+  const [formData, setFormData] = useState<GuestFormData>(emptyForm)
+  const [errors, setErrors] = useState<FormErrors>({})
 
-                </article>
+  function handleChange(event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const field = event.target.id as keyof GuestFormData
+    const value = event.target.value
+
+    setFormData(prev => ({ ...prev, [field]: value }))
+    setErrors(prev => ({ ...prev, [field]: validateField(field, value) }))
+  }
+
+  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const newErrors: FormErrors = {
+      name: validateField('name', formData.name),
+      email: validateField('email', formData.email),
+      phone: validateField('phone', formData.phone),
+      ticketType: validateField('ticketType', formData.ticketType),
+    }
+    setErrors(newErrors)
+
+    const hasErrors = Object.values(newErrors).some(message => message !== '')
+    if (hasErrors) return
+
+    onAdd(formData)
+    setFormData(emptyForm) 
+    setErrors({}) 
+  }
+
+  return (
+    <section className="card shadow-sm p-4">
+      <h2 className="h5 fw-bold mb-3">Dodaj uczestnika</h2>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="mb-3">
+          <label htmlFor="name" className="form-label">
+            Imię i nazwisko
+          </label> <input type="text" id="name" className={`form-control ${fieldClass(errors.name)}`} value={formData.name} onChange={handleChange}/>
+          <div className="invalid-feedback">{errors.name}</div>
+        </div>
+        <div className="mb-3">
+          <label htmlFor="email" className="form-label">Adres e-mail</label>
+          <input type="email" id="email" className={`form-control ${fieldClass(errors.email)}`} value={formData.email} onChange={handleChange}/>
+          <div className="invalid-feedback">{errors.email}</div>
+        </div>
+
+        <div className="mb-3">
+          <label htmlFor="phone" className="form-label">Numer telefonu</label>
+          <input type="tel" id="phone" className={`form-control ${fieldClass(errors.phone)}`} value={formData.phone} onChange={handleChange}/>
+          <div className="invalid-feedback">{errors.phone}</div>
+        </div>
+
+        <div className="mb-3">
+          <label htmlFor="ticketType" className="form-label">
+            Rodzaj biletu
+          </label>
+          <select id="ticketType" className={`form-select ${fieldClass(errors.ticketType)}`} value={formData.ticketType} onChange={handleChange}>
+            <option value="">Wybierz</option>
+            <option value="standard">Standard</option>
+            <option value="student">Student</option>
+            <option value="vip">VIP</option>
+            <option value="premium">Premium</option>
+            <option value="speaker">Speaker</option>
+          </select>
+          <div className="invalid-feedback">{errors.ticketType}</div>
+        </div>
+
+        <button type="submit" className="btn btn-primary w-100">
+          Dodaj
+        </button>
+      </form>
+    </section>
   )
 }
 
 function App() {
-   const [users, setUsers]=useState(initialGuests);
-  const [errors, setErrors] = useState([
-  
-     ]);
-  const [currentFormData, setCurrentFormData] = useState({
-    id:initialGuests.length+1,
-    name: "",
-    email: "",
-    phoneNo: "",
-    ticketType:""
-  });
-console.log(currentFormData);
-function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
-    event.preventDefault();
-    if(errors.length == 0 && users.length<10){
-     setUsers([... users, currentFormData]);
-      alert("YES")
+  const [guests, setGuests] = useState<Guest[]>(initialGuests)
+
+  const freeSeats = MAX_GUESTS - guests.length
+  const isFull = freeSeats <= 0
+
+  function addGuest(data: GuestFormData) {
+    if (guests.length >= MAX_GUESTS) return
+
+    const newId =
+      guests.length > 0 ? Math.max(...guests.map(guest => guest.id)) + 1 : 1
+
+    const newGuest: Guest = {
+      id: newId,
+      name: data.name.trim(),
+      email: data.email.trim(),
+      phone: normalizePhone(data.phone),
+      ticketType: data.ticketType,
     }
-    else{
-      console.log("Fix the errors first");
-    }    
+    setGuests([...guests, newGuest])
   }
 
-   function handleChange(event : React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>){
-    let {id, value} = event.target;
-
-      setCurrentFormData(prev => ({
-        ...prev,
-        [id]: value
-      }));
-    
-  }
-    function ValidateFormData(){
-    let validationErrors = [];
-    if(currentFormData.name.length < 3){
-      validationErrors.push("Name is too short");
-    }
-    if(currentFormData.name.length == 0){
-      validationErrors.push("nie ma nazwiska.");
-    }
-    if(currentFormData.ticketType.length == 0){
-      validationErrors.push("nie ma typu biletu.");
-    }
-    if(currentFormData.phoneNo.length !=9){
-      validationErrors.push("sprawdź numer telefonu.");
-    }
-    
-  console.log(validationErrors);
-    setErrors(validationErrors);
+  function deleteGuest(id: number) {
+    setGuests(guests.filter(guest => guest.id !== id))
   }
 
   return (
     <>
-      {/* <!-- NAVBAR --> */}
+      {/* nawi */}
       <nav className="navbar navbar-dark bg-dark mb-4">
         <div className="container">
-          <span className="navbar-brand fw-bold">
-            Event Guest Manager
-          </span>
+          <span className="navbar-brand fw-bold">Event Guest Manager</span>
           <span id="authorName" className="text-white-50">
             NAZWISKO IMIĘ
           </span>
@@ -135,7 +263,7 @@ function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
       </nav>
 
       <main className="container pb-5">
-        {/* <!-- HEADER --> */}
+        {/* nagłóweek */}
         <div className="mb-4">
           <h1 className="h3 fw-bold">Zarządzanie uczestnikami</h1>
           <p className="text-secondary">
@@ -143,136 +271,78 @@ function onSubmit(event : React.SubmitEvent<HTMLFormElement>){
           </p>
         </div>
 
-
-        {/* <!-- STATISTICS --> */}
+        {/* statystyki*/}
         <div className="row g-3 mb-4">
           <div className="col-md-4">
             <div className="card shadow-sm p-3">
-              <div className="text-secondary small">
-                Zarejestrowani uczestnicy
-              </div>
+              <div className="text-secondary small">Zarejestrowani uczestnicy</div>
               <div className="display-6 fw-bold">
-                {users.length} <span className="fs-6 text-secondary">/ 10</span>
+                {guests.length}{' '}
+                <span className="fs-6 text-secondary">/ {MAX_GUESTS}</span>
               </div>
             </div>
           </div>
 
           <div className="col-md-4">
             <div className="card shadow-sm p-3">
-              <div className="text-secondary small">
-                Wolne miejsca
-              </div>
-              <div className="display-6 fw-bold text-success">
-                {10-users.length}
-              </div>
+              <div className="text-secondary small">Wolne miejsca</div>
+              <div className="display-6 fw-bold text-success">{freeSeats}</div>
             </div>
           </div>
 
           <div className="col-md-4">
             <div className="card shadow-sm p-3">
-              <div className="text-secondary small">
-                Dostępność wydarzenia
-              </div>
+              <div className="text-secondary small">Dostępność wydarzenia</div>
               <div className="mt-2">
-                <span className="badge bg-success fs-6">
-                  Rejestracja otwarta
-                </span>
+                {isFull ? (
+                  <span className="badge bg-danger fs-6">Brak miejsc</span>
+                ) : (
+                  <span className="badge bg-success fs-6">Rejestracja otwarta</span>
+                )}
               </div>
             </div>
           </div>
         </div>
 
         <div className="row g-4">
-          {/* <!-- REGISTRATION FORM --> */}
+          {/* form */}
           <div className="col-lg-4">
-            {users.length<10 ? (
-            <section className="card shadow-sm p-4">
-              <h2 className="h5 fw-bold mb-3">
-                Dodaj uczestnika
-              </h2>
-
-              <form onSubmit={onSubmit}>
-                <label htmlFor='name'>Imie i Nazwisko: </label><input type="text" id="name" value={currentFormData.name} onChange={e => { handleChange(e); ValidateFormData(); } }  /><br/>
-                <label htmlFor='email'>Email:</label><input type="email" id="email" value={currentFormData.email} onChange={e => { handleChange(e); ValidateFormData(); } }/><br/>
-                <label htmlFor='phoneNo'>Numer Telefonu:</label><input type="tel" id="phoneNo" value={currentFormData.phoneNo} onChange={e => { handleChange(e); ValidateFormData(); } }/><br/>
-                <label htmlFor='ticketType'>tyb biletu</label>
-                <select id="ticketType" value={currentFormData.ticketType} onChange={e => { handleChange(e); ValidateFormData(); } }>
-                  <option value="">Wybierz</option>
-                  <option value="Standard">Standard</option>
-                  <option value="Student">Student</option>
-                  <option value="VIP">VIP</option>
-                  <option value="Premium">Premium</option>
-                  <option value="Speaker">Speaker</option>
-                </select><br/>
-                <button type="submit">Dodaj</button>
-              </form>
-            </section>):("")}
+            {isFull ? (
+              <div className="alert alert-warning">
+                Wszystkie miejsca zostały już zajęte!
+              </div>
+            ) : (
+              <GuestForm onAdd={addGuest} />
+            )}
           </div>
 
-
-          {/* <!-- GUEST LIST --> */}
+          {/* lista */}
           <div className="col-lg-8">
-
             <section className="card shadow-sm p-4">
-              <div className="d-flex justify-content-between
-                            align-items-center mb-3">
-                <h2 className="h5 fw-bold mb-0">
-                  Lista uczestników
-                </h2>
-                <span className="badge bg-primary">
-                  {users.length}
-                </span>
-
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h2 className="h5 fw-bold mb-0">Lista uczestników</h2>
+                <span className="badge bg-primary">{guests.length}</span>
               </div>
 
-              {/* <!-- SEARCH AND FILTER --> */}
-              {/* <div className="row g-2 mb-4">
+              {/* zrobić szukanie */}
 
-                <div className="col-md-7">
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="Szukaj uczestnika..."
-                  />
-                </div>
-
-                <div className="col-md-5">
-                  <select className="form-select">
-                    <option>Wszystkie bilety</option>
-                    <option>Standard</option>
-                    <option>Student</option>
-                    <option>VIP</option>
-                    <option>Premium</option>
-                    <option>Speaker</option>
-                  </select>
-                </div>
-
-              </div> */}
-
-
-              {/* <!-- GUEST ITEMS --> */}
               <div className="list-group list-group-flush">
-
-                {/* <!-- GUEST rendering --> */}
-                {
-                  users.length>0 ? 
-                  (users.map(guest => <GuestItem key={guest.id} name={guest.name} email={guest.email} phone={guest.phoneNo} ticketType={guest.ticketType} />))
-                  :(<p>Brak uczestników spełniających kryteria wyszukiwania.</p>)
-                }
+                {guests.length > 0 ? (
+                  guests.map(guest => (
+                    <GuestItem key={guest.id} name={guest.name} email={guest.email} phone={guest.phone} ticketType={guest.ticketType} onDelete={() => deleteGuest(guest.id)}/>
+                  ))
+                ) : (
+                  <p>Brak uczestników.</p>
+                )}
               </div>
-             
             </section>
-
           </div>
-
         </div>
 
-
-        {/* <!-- FOOTER --> */}
+        {/* FOOTER */}
         <footer className="text-center text-secondary small mt-5">
           Event Guest Manager &copy; 2026
         </footer>
-
       </main>
     </>
   )
